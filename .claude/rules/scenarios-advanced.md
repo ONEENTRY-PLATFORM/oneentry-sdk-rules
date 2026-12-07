@@ -83,7 +83,7 @@ await getApi().FormData.getFormsDataByMarker('review', 12, {
 **⚠️ Require user authorization** — call from Client Component after `reDefine(refreshToken)`, NOT through app-token (unlike `getFormsDataByMarker`, which works with app-token).
 
 ```typescript
-await getApi().FormData.updateFormsDataStatusByid(id, { statusIdentifier: 'processed' });
+await getApi().FormData.updateFormsDataStatusByid(id, { status: 'approved' });
 await getApi().FormData.deleteFormsDataByid(id);
 ```
 

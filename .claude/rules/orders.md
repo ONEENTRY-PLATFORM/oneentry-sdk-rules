@@ -192,6 +192,9 @@ await api.Orders.createOrder(storage.identifier, {
   // couponCode: 'SUMMER10',
   // Optionally: deduct N bonuses from the balance (see "Bonuses" below)
   // bonusAmount: 100,
+  // Optional: set a non-default initial order status (IOrderData.statusIdentifier, v1.0.185;
+  //   the default is assigned without it; the status marker comes from the project admin panel)
+  // statusIdentifier: 'inProgress',
 })
 ```
 

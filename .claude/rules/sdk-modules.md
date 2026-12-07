@@ -246,7 +246,7 @@ getAllForms(langCode?, offset?, limit?): IFormsResponse   // paginated: { total,
 getFormByMarker(marker, langCode?): IFormsEntity
 ```
 
-> `IFormsEntity.type` narrowed to `'order' | 'sign_in_up' | 'collection' | 'data' | 'rating' | null`. `IFormConfig` (element `moduleFormConfigs`) received the field `exceptionIds?: string[]`. Since v1.0.179 `IFormsEntity` declares `formId?: number` and `moduleId?: number`. Since v1.0.180 `IFormConfig` gained `showAggregatedRating?: boolean | null` (whether to show the entity's aggregated rating; the Content API returns it in the form config of products/pages/blocks).
+> `IFormsEntity.type` narrowed to `'order' | 'sign_in_up' | 'collection' | 'data' | 'rating' | null`. `IFormConfig` (element `moduleFormConfigs`) received the field `exceptionIds?: string[]`. Since v1.0.179 `IFormsEntity` declares `formId?: number` and `moduleId?: number`. Since v1.0.180 `IFormConfig` gained `showAggregatedRating?: boolean | null` (whether to show the entity's aggregated rating; the Content API returns it in the form config of products/pages/blocks). Since v1.0.187 the form entity itself declares a top-level `isVisible: boolean` — the Content API returns it on every form (both in the list and by marker).
 
 ## FormData
 
@@ -362,7 +362,7 @@ getPaymentStagesByOrderId(id): IPaymentProgress
 >
 > The platform since 2026-10-29 (CMS-1091/1092): `getSessions` and `getSessionByOrderId` return only the signed-in user's sessions (someone else's order's sessions — `[]`), and `getAccounts` does not return the Stripe webhook secret (`signingSecretKey` removed from the type in v1.0.177). A subscription session has no order: `orderId: null` (type `number | null` since v1.0.177). On older platform builds, do not output or log `getSessions`/`getAccounts` responses to the client.
 >
-> **`getPaymentStagesByOrderId` (v1.0.167)** — an order can be paid in parts rather than in one payment. `partial` says which case it is, `completed` says whether anything is left to pay, and each entry of `stages` carries `marker`, `sessionId` (`number | null` since v1.0.179 — an unpaid stage has no session yet), `productId`, `title`, `value` and a `status` of `'planned' | 'completed'`.
+> **`getPaymentStagesByOrderId` (v1.0.167)** — an order can be paid in parts rather than in one payment. `partial` says which case it is, `completed` says whether anything is left to pay, and each entry of `stages` carries `marker`, `sessionId` (`number | null`; nullable since v1.0.179, type corrected `string → number` in v1.0.186 — an unpaid stage has no session yet), `productId`, `title`, `value` and a `status` of `'planned' | 'completed'`.
 
 ## Products
 
@@ -422,7 +422,7 @@ validateMarker(marker): boolean
 
 ```ts
 globalSearch(query, types?: TGlobalSearchEntityType[], visibility?: 'all' | 'visible' | 'hidden', offset?, limit?, langCode?, limitPerType?, correct?): IGlobalSearchResponse   // limitPerType? — since v1.0.179; correct? — since v1.0.181: correct typos by the dictionary before searching (API default true; false — search as is)
-searchCorrect(query, langCode?, scope?): ISearchCorrectResponse   // since v1.0.181: GET /api/content/search/correct — "did you mean" suggestion
+searchCorrect(query, langCode?, scope?: TSearchCorrectScope | TSearchCorrectScope[]): ISearchCorrectResponse   // since v1.0.181: GET /api/content/search/correct — "did you mean" suggestion; scope since v1.0.187 — enum 'pages'|'products'|'blocks'|'files' (single value or array), a value outside the set → 400
 ```
 
 Public cross-entity search (`GET /api/content/search`, app-token) — the only method that, in one request, goes **both by names and by attribute values** across 25 types of entities (`products`, `pages`, `blocks`, `slides`, `templates`, `discounts`, `user_groups`, `users`, `admins`, `menus`, `forms`, `attributes_sets`, `attributes`, `orders`, `workflows`, `events`, `subscriptions`, `collections`, and since v1.0.181 — `filters`, `payment_accounts`, `ai_provider_accounts`, `custom_modules`, `users_auth_providers`, `product_relations_templates`, `files`). The basis for "one search string for the entire site"; for searching only products, use `Products.searchProduct` (see `/create-search`).
@@ -433,7 +433,7 @@ Public cross-entity search (`GET /api/content/search`, app-token) — the only m
 - ⚠️ **`langCode` was added in v1.0.168 and defaults to the language given to `defineOneEntry`.** The search index is **per language**: before 1.0.168 the method sent no language at all, and on a bilingual project a word of the second locale returned an empty group while the same request with the right `langCode` returned a full page. On a multilingual site pass the language of the current page explicitly instead of relying on the client's language (CMS-912).
 - The element carries **the context of the match**, not the entity itself: `matchKind` (`'exact' | 'title' | 'attributeName' | 'attributeValue'`), `matchedField`, `fragment` (plain text around the match, without markup — highlight it yourself), `langCode`, plus `parent` for entities without their own page (slide → block, order → storage) and `matchedAttribute`. `attributeValues`, `localizeInfos`, and prices are **not there** — for cards go to `Products.getProductsByIds` by collected `id`.
 - `id` — `number | string`: for `workflows` and `attributes` it is string. Do not blindly convert to a number.
-- Since v1.0.181 **`searchCorrect(query, langCode?, scope?)`** (`GET /search/correct`) returns `{ query, corrected: string | null, tokens: [{ from, to: string | null, distance?, docFreq?, reason? }] }` — the corrected query (`corrected: null` — nothing to correct) and a per-word breakdown (an uncorrected word carries only `from`/`to` in its token; the other fields are optional). For a "did you mean" hint. Alongside, `globalSearch` gained a `correct?` flag — the search runs on the corrected query, and the correction is returned in the response headers.
+- Since v1.0.181 **`searchCorrect(query, langCode?, scope?)`** (`GET /search/correct`) returns `{ query, corrected: string | null, tokens: [{ from, to: string | null, distance?, docFreq?, reason? }] }` — the corrected query (`corrected: null` — nothing to correct) and a per-word breakdown (an uncorrected word carries only `from`/`to` in its token; the other fields are optional). For a "did you mean" hint. Since v1.0.187 `scope` is typed as `TSearchCorrectScope | TSearchCorrectScope[]` (`'pages' | 'products' | 'blocks' | 'files'`, a single value or an array) — a value outside the set is rejected with `400`. Alongside, `globalSearch` has a `correct?` flag: the search runs on the corrected query, and the correction is returned in the response headers (`x-corrected-query`/`x-search-warnings`) — **the SDK does not surface headers (body only), so take the "did you mean" from `searchCorrect`, not from `globalSearch`.**
 
 ```ts
 const res = await getApi().Search.globalSearch(query, ['products'], 'visible', 0, 20);
