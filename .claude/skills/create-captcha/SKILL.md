@@ -27,7 +27,7 @@ in the exact shape below — this skill is the verified, end-to-end recipe.
 | 2 | Load classic `api.js`, call `grecaptcha.execute` | Load **`enterprise.js`**, call **`grecaptcha.enterprise.execute`**. The backend error says `captcha type: google` — that label is misleading, it is still Enterprise. |
 | 3 | `spam` value is the token string: `value: token` | `spam` value is the **object `{ event: { token, siteKey } }`**. A raw string → `400 "Captcha Validation Failed"`. |
 | 4 | Any form with fields can be submitted | The form also needs a **module config** (`moduleFormConfigs[0]`). Without one, `formModuleConfigId: 0` → `400 "Incorrect formIdentifier for provided config"`. Configure it in the admin. |
-| 5 | `status: 'sent'` | Use **`status: ''`** for a data form (matches working projects). |
+| 5 | `status: 'sent'` or `status: ''` | **Omit `status`** — it is optional; the platform assigns it. `''` (or anything but `sent`/`moderation`/`approved`/`banned`/`deleted`) → `400` (CMS-982). |
 
 **Backend validation order:** module config first, then captcha. So a
 "Captcha Validation Failed" that appears *after* you fix the config means the
@@ -163,7 +163,6 @@ await getApi().FormData.postFormsData({
   formModuleConfigId: config?.id ?? 0,
   moduleEntityIdentifier: config?.entityIdentifiers?.[0]?.id ?? '',
   replayTo: null,
-  status: '', // not 'sent'
 });
 ```
 

@@ -332,7 +332,6 @@ await getApi().FormData.postFormsData({
   formModuleConfigId: 2,                  // from form.moduleFormConfigs[0].id
   moduleEntityIdentifier: 'blog',         // from form.moduleFormConfigs[0].entityIdentifiers[0].id
   replayTo: null,                         // id of the parent record (a reply in the tree) or null; not an email
-  status: '',                             // data-form: '' (verified with working projects)
   formData: [...]                         // form field data
 })
 ```
@@ -343,6 +342,8 @@ await getApi().FormData.postFormsData({
 const formModuleConfigId = form.moduleFormConfigs?.[0]?.id ?? 0
 const moduleEntityIdentifier = form.moduleFormConfigs?.[0]?.entityIdentifiers?.[0]?.id ?? ''
 ```
+
+ℹ️ **Do not send `status`** — the field is optional; the platform assigns the status itself. Only `sent`, `moderation`, `approved`, `banned`, `deleted` are allowed; an empty string `''` or any other value answers `400` (CMS-982).
 
 ⚠️ **`formModuleConfigId` should be taken from reading the form, not from reading the page.** The page returns the same value, but with a delay — submitting with "yesterday's" identifier receives `400 Incorrect formIdentifier`.
 

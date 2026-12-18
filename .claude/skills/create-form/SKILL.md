@@ -110,7 +110,6 @@ export async function submitForm(
     formModuleConfigId,
     moduleEntityIdentifier,
     replayTo: null,
-    status: '', // data-form: '' (NOT 'sent') — verified with working projects
     formData,
   }) as any;
   if (isError(result)) {
@@ -132,7 +131,7 @@ export async function submitForm(
 - Type `'spam'`, not `'captcha'` — a common mistake!
   - ⚠️ **If the form has a `spam` field — use `/create-captcha`**: this is a verified
     end-to-end recipe (siteKey from `settings.captcha.key`, `value` of the spam field — object
-    `{ event: { token, siteKey } }`, `status: ''`, mandatory module config). The captcha blocks
+    `{ event: { token, siteKey } }`, mandatory module config). The captcha blocks
     below are adjusted to it, but `/create-captcha` is the source of truth.
 - Field checks (mandatory, length, email, regex, mask, default value) — **only from `field.validators`**, do not hardcode anything. A mandatory field is marked with an asterisk next to the label; the indicator is **the presence of the key** `requiredValidator`, not `strict === true` (the admin can set a validator without `strict`). Full breakdown — `.claude/rules/forms.md`, section "Field Validators"
 - `formData` for submission — `{ marker, type, value }`, only non-empty values (`type` is mandatory: the SDK filters button fields and triggers upload file/image/groupOfImages)

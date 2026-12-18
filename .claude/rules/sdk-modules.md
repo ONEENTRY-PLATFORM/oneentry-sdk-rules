@@ -27,7 +27,7 @@ Events, Orders, Payments, Subscriptions, Users, WebSocket
 
 | What is needed | Method | Searches by |
 | --- | --- | --- |
-| One search string for the entire site | `Search.globalSearch(query, types?, …)` | names **and attribute values** of visible records, immediately across 25 types of entities |
+| One search string for the entire site | `Search.globalSearch(query, types?, …)` | names **and attribute values** of visible records, across 4 types: products / pages / blocks / discounts |
 | Autocomplete within a single module | `Products.searchProduct` / `Pages.searchPage` / `Blocks.searchBlock` | only the name (substring) |
 | "Find by meaning," not by letters | `<Module>.get…ByVectorSearch(body, langCode?, offset?, limit?)` | vector similarity of embeddings |
 
@@ -84,7 +84,7 @@ const extra = getAdditionalFields(product.attributeValues.price) // Record<marke
 ## Admins
 
 ```ts
-getAdminsInfo(body?: IFilterParams[], langCode?, offset?, limit?): IAdminEntity[]
+getAdminsInfo(body?: IAdminsFilterParams[], langCode?, offset?, limit?): IAdminEntity[]
 getAdminsByVectorSearch(body: IAdminsVectorSearch, langCode?, offset?, limit?): IVectorSearchResponse<IAdminsResponse>   // semantic search, { items, total }
 ```
 
@@ -120,7 +120,7 @@ auth(marker, body: IAuthPostBody): IAuthEntity   // body.code? — since v1.0.17
 refresh(marker, token): IAuthEntity
 logout(marker, token): boolean
 logoutAll(marker): boolean
-changePassword(marker, userIdentifier, eventIdentifier, type, code, newPassword, repeatPassword?): boolean
+changePassword(marker, userIdentifier, eventIdentifier, code, newPassword, repeatPassword?, type?): boolean
 getAuthProviders(langCode?, offset?, limit?): IAuthProvidersEntity[]
 getAuthProviderByMarker(marker, langCode?): IAuthProvidersEntity
 getActiveSessionsByMarker(marker): IActiveSession[]
@@ -144,7 +144,7 @@ searchBlock(name, langCode?): ISearchBlock[]
 
 // Recommendations / personalization (signPrice? — marker of the order storage for price fixation:
 // products are returned with the signed price signedPrice, which is passed in products[] of the order)
-getFrequentlyOrderedProducts(productId, marker, langCode?, signPrice?, limit?): IProductsResponse
+getFrequentlyOrderedProducts(productId, marker, langCode?, signPrice?, limit?): IFrequentlyOrderedProductsResponse
 getCartComplement(marker, langCode?, signPrice?, limit?): IProductsResponse
 getCartComplementByProductIds(marker, body: IBlockProductsLookup): IProductsResponse
 getCartSimilar(marker, langCode?, signPrice?, limit?): IProductsResponse
@@ -215,7 +215,7 @@ getAllEvents(): IContentApiEvent[]                               // requires use
 
 ```ts
 upload(file: File | Blob, fileQuery: IUploadingQuery): IUploadingReturn[]   // fileQuery is required — since v1.0.173
-delete(filename, fileQuery: IUploadingQuery): boolean   // true on success — since v1.0.172; before that {} arrived (empty 200 body)
+delete(filename, fileQuery: IDeleteFileQuery): boolean   // fileQuery: { type, entity, id, template? } — dedicated type since v1.0.192 (CMS-1128); true on success since v1.0.172, before that {} arrived (empty 200 body)
 createFileFromUrl(url, filename, mimeType?): Promise<File>   // since v1.0.177 throws Error on non-2xx (previously a 404 page became a "file")
 getFile(id, type, entity, filename, template?, preview?): Response   // raw fetch Response, including on error — check response.ok; template is ignored by GET; preview? — since v1.0.179: return the stored preview of the file instead of the file itself
 
@@ -308,7 +308,7 @@ getAllStatusesByStorageMarker(marker, langCode?, offset?, limit?): IOrderStatus[
 
 // Returns (refund requests) by order
 getRefunds(id): IRefundRequest[]
-createRefundRequest(id, body: ICreateRefundRequest): boolean    // body: { products: Record<string, { quantity }>, note? }
+createRefundRequest(id, body: ICreateRefundRequest): IRefundRequest    // body: { products: Record<string, { quantity }>, note? }
 cancelRefundRequest(id): boolean
 
 // Semantic search for orders of AUTHORIZED user
@@ -374,6 +374,7 @@ getPaymentStagesByOrderId(id): IPaymentProgress
 getProducts(body?: IFilterParams[], langCode?, userQuery?: IProductsQueryBase): IProductsResponse
 getProducts(body, langCode, userQuery, aggregate: IProductsAggregate): IAggregatedProductsResponse   // overload: aggregate travels top-level next to filter (NOT inside the filter); v1.0.181 (argument) / v1.0.184 (typed overloads — without aggregate → IProductsResponse)
 getProductsEmptyPage(body?, langCode?, userQuery?): IProductsResponse   // ⚠️ POST, products without a category, { items, total }
+getProductsEmptyPage(body, langCode, userQuery, aggregate: IProductsAggregate): IAggregatedProductsResponse   // overload v1.0.189 (CMS-1108)
 getProductsByPageId(id: number, body?, langCode?, userQuery?): IProductsResponse
 getProductsByPageId(id, body, langCode, userQuery, aggregate: IProductsAggregate): IAggregatedProductsResponse   // overload v1.0.184
 getProductsPriceByPageUrl(url, langCode?, userQuery?: IProductsPriceQuery): IProductsInfo
@@ -384,7 +385,7 @@ getProductsByIds(ids: string, langCode?, userQuery?: IProductsByIdsQuery): IProd
 getProductById(id, langCode?, isNormalized?, signPrice?): IProductsEntity   // isNormalized — deprecated, the API does not read it; signPrice? — since v1.0.179: fix the price under an orders-storage marker, the product comes with signedPrice
 getProductBlockById(id, langCode?): IProductBlock[]   // langCode — since v1.0.177; before it, blocks in a second language stayed {en_US:{…}}
 searchProduct(name, langCode?, url?, correct?): IProductsEntity[] | IProductSearchResult[]   // ⚠️ form depends on traficLimit; url? — search within a category, correct? — typo correction (default true), both since v1.0.179
-getProductsByVectorSearch(body: IVectorSearchProducts, langCode?, offset?, limit?): IVectorSearchResponse<IProductsResponse>  // semantic (vector) search
+getProductsByVectorSearch(body: IVectorSearchProducts, langCode?, offset?, limit?, signPrice?): IVectorSearchResponse<IProductsResponse>  // semantic (vector) search; signPrice? — since v1.0.191 (CMS-1109)
 getProductsCount(body?, langCode?): IProductsCount   // langCode — since v1.0.179
 getProductsCountByPageId(id: number | string, body?, langCode?): IProductsCount   // takes a number too since v1.0.174, like getProductsByPageId; langCode — since v1.0.179
 getProductsCountByPageUrl(url, body?, langCode?): IProductsCount   // langCode — since v1.0.179
@@ -396,7 +397,7 @@ getProductsCountByPageUrl(url, body?, langCode?): IProductsCount   // langCode �
 - **Counts depend on language since v1.0.179.** `getProductsCount` / `...ByPageId` / `...ByPageUrl` gained `langCode?` (defaults to the language from `defineOneEntry`) and now count the products visible in that language. `langCode` must be one of the project's active languages — an inactive one answers `400 langCode must be one of the active languages`. Before 1.0.179 the counts ignored language and in a language with an empty catalog still counted all products (the former CMS-1201 behavior).
 - **An unknown key in `IFilterParams` is silently ignored by the API** (a typo returns the whole catalog, platform bug CMS-1158) — take filter keys only from the type. In `searchProduct` the characters `_` and `%` work as wildcards (`_` finds everything, CMS-1157) — escape or strip them from user input.
 - `getProductsByVectorSearch` — `body: IVectorSearchProducts = { queryText, vectorDistanceThreshold?, maxHits?, debug?, fallbackDefaultLocale? }`. Semantic search by the meaning of the request (not by substring, like `searchProduct`).
-- `getProductsEmptyPage` — **POST**, returns `IProductsResponse` (`{ items, total }`), like `getProducts`. Before v1.0.172 the method was declared as `IAggregatedProductGroup[]`, but the API and the SDK always returned `{ items, total }`. Since v1.0.183 `IAggregatedProductGroup` is **NOT deprecated**: it is the `items` element of `IAggregatedProductsResponse`, returned by the aggregate overloads of `getProducts`/`getProductsByPageId`/`getProductsByPageUrl`.
+- `getProductsEmptyPage` — **POST**, returns `IProductsResponse` (`{ items, total }`), like `getProducts`. Before v1.0.172 the method was declared as `IAggregatedProductGroup[]`, but the API and the SDK always returned `{ items, total }`. Since v1.0.183 `IAggregatedProductGroup` is **NOT deprecated**: it is the `items` element of `IAggregatedProductsResponse`, returned by the aggregate overloads of `getProducts`/`getProductsEmptyPage`/`getProductsByPageId`/`getProductsByPageUrl`.
 - **Aggregation (`aggregate`, v1.0.181; typed overloads v1.0.184).** `aggregate?: IProductsAggregate = { aggregateBy: 'attribute' | 'title', aggregateAttr? }` is passed as a SEPARATE method argument (next to `filter`, NOT as a field inside `IFilterParams`), otherwise the API answers `400 filter.0.property aggregate should not exist`. Without `aggregate` the return is `IProductsResponse` (`items: IProductsEntity[]`, no cast); with `aggregate` it is `IAggregatedProductsResponse = { items: IAggregatedProductGroup[], total }`, where `IAggregatedProductGroup = { attrValue, items: IProductsEntity[], productIds: number[], total }` (response validation is skipped for aggregated calls). `aggregateAttr` is required with `aggregateBy: 'attribute'`.
 - **`IFilterParams.ids` (v1.0.181):** `ids?: number[]` — restrict the result to a list of product ids (`getProducts([{ ids: [2954, 2957] }])`).
 - **Empty `localizeInfos` on an untranslated locale (v1.0.184).** If an entity is not translated to the requested `langCode`, the Content API returns `localizeInfos: {}` (no title) — read `localizeInfos?.title`. The SDK locale fallback (v1.0.183) fills the title (`en_US`/first available) only when the API returns the FULL language map `{en_US:{…}}`; the empty `{}` case has nothing to fall back to (platform limitation CMS-1167/1168).
@@ -423,15 +424,15 @@ validateMarker(marker): boolean
 ## Search
 
 ```ts
-globalSearch(query, types?: TGlobalSearchEntityType[], visibility?: 'all' | 'visible' | 'hidden', offset?, limit?, langCode?, limitPerType?, correct?): IGlobalSearchResponse   // limitPerType? — since v1.0.179; correct? — since v1.0.181: correct typos by the dictionary before searching (API default true; false — search as is)
+globalSearch(query, types?: TContentSearchType[], visibility?: 'all' | 'visible' | 'hidden', offset?, limit?, langCode?, limitPerType?, correct?): IGlobalSearchResponse   // limitPerType? — since v1.0.179; correct? — since v1.0.181: correct typos by the dictionary before searching (API default true; false — search as is)
 searchCorrect(query, langCode?, scope?: TSearchCorrectScope | TSearchCorrectScope[]): ISearchCorrectResponse   // since v1.0.181: GET /api/content/search/correct — "did you mean" suggestion; scope since v1.0.187 — enum 'pages'|'products'|'blocks'|'files' (single value or array), a value outside the set → 400
 ```
 
-Public cross-entity search (`GET /api/content/search`, app-token) — the only method that, in one request, goes **both by names and by attribute values** across 25 types of entities (`products`, `pages`, `blocks`, `slides`, `templates`, `discounts`, `user_groups`, `users`, `admins`, `menus`, `forms`, `attributes_sets`, `attributes`, `orders`, `workflows`, `events`, `subscriptions`, `collections`, and since v1.0.181 — `filters`, `payment_accounts`, `ai_provider_accounts`, `custom_modules`, `users_auth_providers`, `product_relations_templates`, `files`). The basis for "one search string for the entire site"; for searching only products, use `Products.searchProduct` (see `/create-search`).
+Public cross-entity search (`GET /api/content/search`, app-token) — the only method that, in one request, goes **both by names and by attribute values**. The Content API searches only four types: `products`, `pages`, `blocks`, `discounts` (`TContentSearchType`, narrowed to them in v1.0.192 — CMS-1116). Any other requested type is **silently dropped** server-side; an empty or omitted `types` searches all four. `query` is 3–200 characters (shorter → `400 Search query must be at least 3 characters`, longer → `400`). The basis for "one search string for the entire site"; for searching only products, use `Products.searchProduct` (see `/create-search`).
 
 - The response **is grouped by types**, not flat: `{ query, groups: [{ type, items, hasMore }] }`. There is no flat array — `groups.flatMap((g) => g.items)`.
-- ⚠️ **`offset`/`limit` — drilldown mode**: the API accepts them only if exactly one available type is passed in `types`, otherwise it responds with `400`. Without them, each group returns in full, and the SDK does not substitute anything by default. Pagination of output "across all types at once" is impossible by design: first a general request, then a drilldown by the selected type.
-- `visibility` defaults to `'all'` — for a public site, pass `'visible'`, otherwise hidden records will be included in the output.
+- ⚠️ **`offset`/`limit` — drilldown mode**: the API accepts them only if exactly one available type is passed in `types`, otherwise it responds with `400`. In drilldown mode `limit` ≤ 50 (more → `400 limit must not be greater than 50`) and `offset + limit` ≤ 200 (otherwise `400 Drilldown pagination is capped at 200 results per type`) — both verified live on 1.0.192. Without them, each group returns in full, and the SDK does not substitute anything by default. Pagination of output "across all types at once" is impossible by design: first a general request, then a drilldown by the selected type.
+- `visibility` is accepted but the Content API **ignores** it: `'all'`/`'visible'`/`'hidden'` yield the same output (visible records only). Do not rely on this parameter for hiding.
 - ⚠️ **`langCode` was added in v1.0.168 and defaults to the language given to `defineOneEntry`.** The search index is **per language**: before 1.0.168 the method sent no language at all, and on a bilingual project a word of the second locale returned an empty group while the same request with the right `langCode` returned a full page. On a multilingual site pass the language of the current page explicitly instead of relying on the client's language (CMS-912).
 - The element carries **the context of the match**, not the entity itself: `matchKind` (`'exact' | 'title' | 'attributeName' | 'attributeValue'`), `matchedField`, `fragment` (plain text around the match, without markup — highlight it yourself), `langCode`, plus `parent` for entities without their own page (slide → block, order → storage) and `matchedAttribute`. `attributeValues`, `localizeInfos`, and prices are **not there** — for cards go to `Products.getProductsByIds` by collected `id`.
 - `id` — `number | string`: for `workflows` and `attributes` it is string. Do not blindly convert to a number.
@@ -458,10 +459,10 @@ subscribe(body: ISubscribe): ICreatedSubscription             // body: { marker 
 cancelSubscription(body: ICancelSubscription): boolean | IError  // body: { marker }
 getAllSubscriptions(): ISubscriptionEntity[]                  // ⚠️ v1.0.157: objects, NOT markers; sign-in NOT required (a guest gets the list)
 getActiveSubscriptions(): string[]                            // markers of active user subscriptions
-recoverSubscriptions(body: ICancelSubscription): boolean | IError  // recovery through Stripe Billing Portal
+recoverSubscriptions(body: ICancelSubscription): ISubscriptionRecover  // { url } — Stripe Billing Portal link; since v1.0.189 (CMS-1112, was boolean)
 ```
 
-> Module errors come without `pageData` (CMS-1178; in the SDK `IError.pageData` is optional since 1.0.177), and an invalid `marker` (empty, not a string) gives `404 not found`, not `400` — check the marker yourself. `recoverSubscriptions` returns `true`: the link to the Stripe Billing Portal, if the API returns it, the SDK does not pass on (CMS-1112).
+> Module errors come without `pageData` (CMS-1178; in the SDK `IError.pageData` is optional since 1.0.177), and an invalid `marker` (empty, not a string) gives `404 not found`, not `400` — check the marker yourself. `recoverSubscriptions` since v1.0.189 returns `ISubscriptionRecover` (`{ url }`) — the link to the Stripe Billing Portal (CMS-1112 fixed; it used to return `boolean` and dropped the link).
 >
 > A subscription's `paymentUrl` is `string | null` since v1.0.179: a fresh session has no link yet. Check `if (res.paymentUrl)` before redirecting.
 
